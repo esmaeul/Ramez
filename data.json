@@ -1,0 +1,32 @@
+{
+    "email": "ramezsinno.co@yahoo.com",
+    "phone": "00966540090500",
+    "whatsapp": "00966540090500",
+    "qrCode": "",
+    "ar": {
+        "pageTitle": "Ramez Sinno | شركة رامز سنو للمقاولات",
+        "name": "رامز سنو",
+        "company": "شركة رامز سنو للمقاولات",
+        "addressLabel": "المقر الرئيسي",
+        "addressValue": "جدة",
+        "statusBadge": "بطاقة موثقة",
+        "phoneLabel": "الجوال",
+        "whatsappLabel": "الواتساب",
+        "emailLabel": "البريد الإلكتروني",
+        "vcardBtnText": "تحميل vCard",
+        "footer": "شركة رامز سنو للمقاولات © 2026 | البطاقة الرقمية"
+    },
+    "en": {
+        "pageTitle": "Ramez Sinno | Ramez Sinno Contracting Co.",
+        "name": "Ramez Sinno",
+        "company": "Ramez Sinno Contracting Co.",
+        "addressLabel": "Address (Headquarters)",
+        "addressValue": "Jeddah",
+        "statusBadge": "Verified Card",
+        "phoneLabel": "Mobile",
+        "whatsappLabel": "WhatsApp",
+        "emailLabel": "Email",
+        "vcardBtnText": "Save vCard",
+        "footer": "Ramez Sinno Contracting Co. © 2026 | Digital Card"
+    }
+}
