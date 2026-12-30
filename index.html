@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ramez Sinno | شركة رامز سنو للمقاولات</title>
-    <link rel="icon" type="image/svg+xml" href="logo.svg">
+    <link rel="icon" type="image/png" href="logo.png">
     <!-- Modern Google Fonts: Tajawal & Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -163,9 +163,10 @@
             <div class="modal-header">
                 <i class="fas fa-qrcode modal-icon"></i>
                 <h3 id="qr-modal-title">امسح الكود للتواصل</h3>
-                <p id="qr-modal-desc">امسح الكاميرا للحصول على بيانات Ramez Sinno فوراً</p>
+                <p id="qr-modal-desc">امسح الكاميرا لفتح البطاقة الرقمية فوراً</p>
             </div>
-            <div class="qr-container">
+            <div class="qr-container" id="qr-container">
+                <div class="qr-skeleton" id="qr-skeleton" aria-hidden="true"></div>
                 <img id="qr-image" src="" alt="رمز QR للتواصل">
             </div>
             <div class="modal-actions">

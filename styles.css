@@ -747,18 +747,56 @@ html[dir="ltr"] .modal-close {
 }
 
 .qr-container {
+    position: relative;
     background: #ffffff;
     padding: 12px;
     border-radius: 16px;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 204px;
+    height: 204px;
     box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
     margin-bottom: 16px;
+    overflow: hidden;
 }
 
 .qr-container img {
     width: 180px;
     height: 180px;
     display: block;
+    opacity: 1;
+    transition: opacity 0.25s ease;
+}
+
+.qr-container.loading img {
+    opacity: 0;
+}
+
+.qr-skeleton {
+    position: absolute;
+    inset: 12px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, #e9edf5 25%, #f5f7fb 50%, #e9edf5 75%);
+    background-size: 200% 100%;
+    animation: qrShimmer 1.3s ease-in-out infinite;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.qr-container.loading .qr-skeleton {
+    opacity: 1;
+}
+
+@keyframes qrShimmer {
+    0% {
+        background-position: 200% 0;
+    }
+
+    100% {
+        background-position: -200% 0;
+    }
 }
 
 .modal-actions {

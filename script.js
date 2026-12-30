@@ -52,7 +52,7 @@ const UI_STRINGS = {
         copyEmailTitle: 'نسخ البريد',
         copyAddressTitle: 'نسخ العنوان',
         qrModalTitle: 'امسح الكود للتواصل',
-        qrModalDesc: 'امسح الكاميرا للحصول على بيانات Ramez Sinno فوراً',
+        qrModalDesc: 'امسح الكاميرا لفتح البطاقة الرقمية فوراً',
         qrDownloadBtn: 'تحميل QR',
         qrModalClose: 'إغلاق',
         qrImageAlt: 'رمز QR للتواصل',
@@ -86,7 +86,7 @@ const UI_STRINGS = {
         copyEmailTitle: 'Copy Email',
         copyAddressTitle: 'Copy Address',
         qrModalTitle: 'Scan to Connect',
-        qrModalDesc: 'Scan with your camera to get Ramez Sinno contact details instantly',
+        qrModalDesc: 'Scan with your camera to open the digital card instantly',
         qrDownloadBtn: 'Download QR',
         qrModalClose: 'Close',
         qrImageAlt: 'Contact QR Code',
@@ -108,6 +108,9 @@ let rawData = structuredClone(DEFAULT_DATA);
 let currentLang = 'ar';
 let elements = {};
 let generatedQrDataUrl = '';
+const QR_CACHE_PREFIX = 'ramez_qr_cache_v1_';
+const qrMemoryCache = {};
+let cachedLogoPromise = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     const urlLang = new URLSearchParams(window.location.search).get('lang');
@@ -288,16 +291,58 @@ function buildVCardString() {
     ].filter(Boolean).join('\r\n');
 }
 
-function generateLocalQRDataUrl(payload) {
+function getCardUrl() {
+    return window.location.href.split('#')[0];
+}
+
+function getCachedQR(key) {
+    if (qrMemoryCache[key]) return qrMemoryCache[key];
+    try {
+        const stored = localStorage.getItem(QR_CACHE_PREFIX + key);
+        if (stored) {
+            qrMemoryCache[key] = stored;
+            return stored;
+        }
+    } catch (_) {
+        // Ignore storage errors (e.g. private browsing restrictions)
+    }
+    return '';
+}
+
+function setCachedQR(key, dataUrl) {
+    if (!key || !dataUrl) return;
+    qrMemoryCache[key] = dataUrl;
+    try {
+        localStorage.setItem(QR_CACHE_PREFIX + key, dataUrl);
+    } catch (_) {
+        // Ignore quota/storage errors
+    }
+}
+
+function loadLogoImage() {
+    if (cachedLogoPromise) return cachedLogoPromise;
+    cachedLogoPromise = new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = 'logo.png';
+    });
+    return cachedLogoPromise;
+}
+
+function generateLocalQRDataUrl(payload, logoImg = null) {
     if (typeof window.qrcode !== 'function') return '';
     try {
-        const qr = window.qrcode(0, 'M');
+        // Use 'Q' error correction when overlaying the center logo so it scans reliably
+        const eccLevel = logoImg ? 'Q' : 'L';
+        const qr = window.qrcode(0, eccLevel);
         qr.addData(payload, 'Byte');
         qr.make();
 
         const moduleCount = qr.getModuleCount();
-        const quietZone = 4;
-        const scale = 8;
+        const quietZone = 3;
+        const targetSize = 512;
+        const scale = Math.max(4, Math.floor(targetSize / (moduleCount + quietZone * 2)));
         const size = (moduleCount + quietZone * 2) * scale;
 
         const canvas = document.createElement('canvas');
@@ -317,6 +362,34 @@ function generateLocalQRDataUrl(payload) {
                 }
             }
         }
+
+        if (logoImg) {
+            const center = size / 2;
+            const logoDiameter = Math.round(size * 0.23);
+            const backingPadding = Math.max(6, Math.round(size * 0.018));
+            const backingRadius = logoDiameter / 2 + backingPadding;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(center, center, backingRadius, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(center, center, logoDiameter / 2, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.drawImage(
+                logoImg,
+                center - logoDiameter / 2,
+                center - logoDiameter / 2,
+                logoDiameter,
+                logoDiameter
+            );
+            ctx.restore();
+        }
+
         return canvas.toDataURL('image/png');
     } catch (err) {
         console.warn('Local QR generation failed:', err);
@@ -448,34 +521,80 @@ window.shareCard = function () {
 };
 
 // QR Code Modal Handlers
-window.openQRModal = function () {
-    const modal = document.getElementById('qr-modal');
-    const qrImg = document.getElementById('qr-image');
-    const downloadBtn = document.getElementById('qr-download-btn');
+let activeQrRequestId = 0;
 
-    if (qrImg) {
-        if (elements.qrCode) {
-            generatedQrDataUrl = elements.qrCode;
-            qrImg.src = elements.qrCode;
-        } else {
-            const vCardPayload = buildVCardString();
-            const localQr = generateLocalQRDataUrl(vCardPayload);
-            if (localQr) {
-                generatedQrDataUrl = localQr;
-                qrImg.src = localQr;
-            } else {
-                const fallbackUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(vCardPayload)}`;
-                generatedQrDataUrl = fallbackUrl;
-                qrImg.src = fallbackUrl;
-            }
-        }
-    }
+function setQRLoading(isLoading) {
+    const container = document.getElementById('qr-container');
+    if (!container) return;
+    container.classList.toggle('loading', Boolean(isLoading));
+}
 
+function applyQRImage(qrImg, downloadBtn, src, requestId) {
+    if (!qrImg || requestId !== activeQrRequestId) return;
+
+    generatedQrDataUrl = src || '';
     if (downloadBtn) {
         downloadBtn.style.display = generatedQrDataUrl ? '' : 'none';
     }
 
+    if (!src) {
+        qrImg.removeAttribute('src');
+        setQRLoading(false);
+        return;
+    }
+
+    const done = () => {
+        if (requestId === activeQrRequestId) setQRLoading(false);
+    };
+
+    qrImg.onload = done;
+    qrImg.onerror = done;
+    qrImg.src = src;
+
+    if (qrImg.complete && qrImg.naturalWidth > 0) {
+        done();
+    }
+}
+
+window.openQRModal = function () {
+    const modal = document.getElementById('qr-modal');
+    const qrImg = document.getElementById('qr-image');
+    const downloadBtn = document.getElementById('qr-download-btn');
+    const requestId = ++activeQrRequestId;
+
     if (modal) modal.classList.add('active');
+    if (!qrImg) return;
+
+    if (elements.qrCode) {
+        setQRLoading(true);
+        applyQRImage(qrImg, downloadBtn, elements.qrCode, requestId);
+        return;
+    }
+
+    const cardUrl = getCardUrl();
+    const cachedQr = getCachedQR(cardUrl);
+    if (cachedQr) {
+        setQRLoading(false);
+        applyQRImage(qrImg, downloadBtn, cachedQr, requestId);
+        return;
+    }
+
+    // Show skeleton while loading logo.png & generating QR
+    setQRLoading(true);
+    if (downloadBtn) downloadBtn.style.display = 'none';
+
+    loadLogoImage().then((logoImg) => {
+        if (requestId !== activeQrRequestId) return;
+
+        const localQr = generateLocalQRDataUrl(cardUrl, logoImg);
+        if (localQr) {
+            setCachedQR(cardUrl, localQr);
+            applyQRImage(qrImg, downloadBtn, localQr, requestId);
+        } else {
+            const fallbackUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&ecc=Q&data=${encodeURIComponent(cardUrl)}`;
+            applyQRImage(qrImg, downloadBtn, fallbackUrl, requestId);
+        }
+    });
 };
 
 window.downloadQRCode = function () {
